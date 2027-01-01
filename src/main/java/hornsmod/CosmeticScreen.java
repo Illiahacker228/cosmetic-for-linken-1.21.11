@@ -1,0 +1,47 @@
+package hornsmod;
+
+import java.util.Map;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.text.Text;
+
+public class CosmeticScreen extends Screen {
+    private static final Map<String, String> NAMES = Map.of(
+            "horns", "Огненные рога", "crown", "Корона", "hat", "Шляпа с шипами", "feathers", "Венец с перьями",
+            "hood", "Капюшон", "wings", "Крылышки", "headless", "Без головы", "noleg", "Без ноги");
+    private final Screen parent;
+
+    public CosmeticScreen(Screen parent) {
+        super(Text.literal("Косметика"));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        int i = 0;
+        for (String id : Config.ALL) {
+            int x = width / 2 - 155 + (i % 2) * 160;
+            int y = 40 + (i / 2) * 24;
+            Text label = Text.literal(NAMES.get(id) + (Config.is(id) ? ": §aвкл" : ": §7выкл"));
+            addDrawableChild(ButtonWidget.builder(label, b -> {
+                Config.toggle(id);
+                clearAndInit(); // обновить все подписи: головные уборы выключают друг друга
+            }).dimensions(x, y, 150, 20).build());
+            i++;
+        }
+        addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), b -> close())
+                .dimensions(width / 2 - 75, 146, 150, 20).build());
+    }
+
+    @Override
+    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        super.render(context, mouseX, mouseY, delta);
+        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 18, 0xFFFFFFFF);
+    }
+
+    @Override
+    public void close() {
+        client.setScreen(parent);
+    }
+}
