@@ -1,6 +1,7 @@
 package hornsmod.mixin;
 
 import hornsmod.Config;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
@@ -14,7 +15,9 @@ public class PlayerModelMixin {
     @Inject(method = "setAngles(Lnet/minecraft/client/render/entity/state/PlayerEntityRenderState;)V", at = @At("TAIL"))
     private void hornsmod$hideParts(PlayerEntityRenderState state, CallbackInfo ci) {
         BipedEntityModel<?> model = (BipedEntityModel<?>) (Object) this;
-        model.head.visible = !Config.is("headless");
-        model.rightLeg.visible = !Config.is("noleg");
+        var self = MinecraftClient.getInstance().player;
+        boolean mine = self != null && state.id == self.getId(); // только свой персонаж
+        model.head.visible = !(mine && Config.is("headless"));
+        model.rightLeg.visible = !(mine && Config.is("noleg"));
     }
 }

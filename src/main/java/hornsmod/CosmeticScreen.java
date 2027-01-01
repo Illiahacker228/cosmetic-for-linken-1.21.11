@@ -8,7 +8,8 @@ import net.minecraft.text.Text;
 
 public class CosmeticScreen extends Screen {
     private static final Map<String, String> NAMES = Map.of(
-            "horns", "Огненные рога", "crown", "Корона", "hat", "Шляпа с шипами", "feathers", "Венец с перьями",
+            "fire", "Огонь", "pumpkin", "Тыква",
+            "horns", "Рога", "crown", "Корона", "hat", "Шляпа-федора", "feathers", "Венец с перьями",
             "hood", "Капюшон", "wings", "Крылышки", "headless", "Без головы", "noleg", "Без ноги");
     private final Screen parent;
 
@@ -31,7 +32,7 @@ public class CosmeticScreen extends Screen {
             i++;
         }
         addDrawableChild(ButtonWidget.builder(Text.literal("Готово"), b -> close())
-                .dimensions(width / 2 - 75, 146, 150, 20).build());
+                .dimensions(width / 2 - 75, 170, 150, 20).build());
     }
 
     @Override

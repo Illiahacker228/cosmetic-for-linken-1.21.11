@@ -25,7 +25,8 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
     @Override
     public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int worldLight,
                        PlayerEntityRenderState state, float limbAngle, float limbDistance) {
-        if (state.invisible) return;
+        var self = net.minecraft.client.MinecraftClient.getInstance().player;
+        if (state.invisible || self == null || state.id != self.getId()) return; // только на мне
         float age = state.age;
         float speed = Math.min(state.limbSwingAmplitude, 1f);
         float flap = (float) Math.sin(age * 0.15f) * 8f + speed * 15f;
@@ -35,16 +36,15 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
         matrices.scale(1 / 16f, 1 / 16f, 1 / 16f); // пиксели модели: вверх = -Y, лицо = -Z
         boolean horns = Config.is("horns"), hat = Config.is("hat");
         draw(queue, matrices, RenderLayers.entityCutoutNoCull(WHITE), worldLight, () -> {
-            if (Config.is("hood") && !Config.is("headless")) hood();
+            if (Config.is("hood") && !Config.is("headless") && !Config.is("pumpkin")) hood();
+            if (Config.is("pumpkin")) pumpkin();
             if (horns) { horn(1); horn(-1); }
             if (Config.is("crown")) crown();
             if (hat) hat();
             if (Config.is("feathers")) feathers(age);
         });
-        if (horns) draw(queue, matrices, RenderLayers.entityTranslucentEmissive(WHITE), FULL,
-                () -> flame(age, speed, -10.5f, 0xFFFFF27A, 0xFFFF9A10, 0x70FFA000));
-        if (hat) draw(queue, matrices, RenderLayers.entityTranslucentEmissive(WHITE), FULL,
-                () -> flame(age, speed, -11.5f, 0xFFE0FFFA, 0xFF20E8D8, 0x7000D8C8));
+        if (Config.is("fire")) draw(queue, matrices, RenderLayers.entityTranslucentEmissive(WHITE), FULL,
+                () -> flame(age, speed, -11.5f, 0xFFFFF27A, 0xFFFF9A10, 0x70FFA000));
         matrices.pop();
 
         if (Config.is("wings")) {
@@ -72,7 +72,7 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
     }
 
     private void hood() {
-        int white = 0xFFF2F2F2, shade = 0xFFD8D8DC, black = 0xFF050505;
+        int white = 0xFFF2F2F2, shade = 0xFFF2F2F2, black = 0xFF050505;
         box(-5, -9.6f, -4.6f, 5, -8.4f, 5, white);   // верх
         box(-5, -8.4f, -4.6f, -4.3f, 1, 5, white);   // бока
         box(4.3f, -8.4f, -4.6f, 5, 1, 5, white);
@@ -130,9 +130,9 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
             m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * (-38 + i * 18)));
             float len = 10 - i * 1.2f;
             float z = i * .12f;
-            box(side > 0 ? 0 : -len, -1, z, side > 0 ? len : 0, 1, z + .5f, i % 2 == 0 ? 0xFFFFFFFF : 0xFFDADCE2);
+            box(side > 0 ? 0 : -len, -1, z, side > 0 ? len : 0, 1, z + .5f, i % 2 == 0 ? 0xFF111114 : 0xFF222228);
             float tip = len + 1.5f;
-            box(side > 0 ? len : -tip, -.5f, z, side > 0 ? tip : -len, .5f, z + .5f, 0xFFEDEFF4);
+            box(side > 0 ? len : -tip, -.5f, z, side > 0 ? tip : -len, .5f, z + .5f, 0xFF08080A);
             m.pop();
         }
         m.pop();
@@ -152,19 +152,49 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
         }
     }
 
-    /** Широкая шляпа с белыми шипами по краю. */
+    /** Классическая федора: круглые поля, тулья с вмятиной, белая лента. */
     private void hat() {
-        box(-7.5f, -9, -5, 7.5f, -8.2f, 5, 0xFF2A2228);
-        box(-5, -9, -7.5f, 5, -8.25f, 7.5f, 0xFF2A2228);
-        box(-4, -11.5f, -4, 4, -9, 4, 0xFF6E5A60);
-        box(-4.1f, -9.8f, -4.1f, 4.1f, -9, 4.1f, 0xFF18141A);
+        int felt = 0xFF17171A;
+        lathe(8.2f, -8.4f, 7.9f, -9.0f, felt, 0);   // край полей
+        lathe(7.9f, -9.0f, 4.6f, -8.7f, felt, 0);   // поля сверху
+        lathe(8.2f, -8.4f, 4.4f, -8.2f, felt, 0);   // поля снизу
+        lathe(4.7f, -8.7f, 4.55f, -10.2f, 0xFFF4F4F4, 0); // лента
+        lathe(4.55f, -10.2f, 4.0f, -13.0f, felt, 0);
+        lathe(4.0f, -13.0f, 2.6f, -13.8f, felt, 0);
+        lathe(2.6f, -13.8f, 0f, -12.9f, felt, 0);   // вмятина
+    }
+
+    /** Своя тыква на голову: рёбра, светящиеся глаза и рот. */
+    private void pumpkin() {
+        float[][] p = {{2.5f, 0.8f}, {4.9f, -0.5f}, {5.9f, -2.8f}, {6.1f, -5f}, {5.6f, -7.4f}, {4f, -9.2f}, {1f, -9.6f}};
+        for (int i = 0; i < p.length - 1; i++)
+            lathe(p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], 0xFFE8720C, .07f);
+        box(-.8f, -11.6f, -.8f, .8f, -9.4f, .8f, 0xFF3E6B1F);
+        int glow = 0xFFFFE04A;
         for (int side : new int[]{1, -1}) {
-            for (int i = 0; i < 4; i++) {
-                float x = side * (7 + i * .7f), y = -9 - i * 1.6f;
-                float w = .9f - i * .18f;
-                box(x - w, y - 2, -w, x + w, y, w, i < 2 ? 0xFFB8C4D0 : 0xFFFFFFFF);
-            }
-            for (float z : new float[]{-4, 3}) box(side * 7.4f - .4f, -10.4f, z, side * 7.4f + .4f, -9, z + 1, 0xFFE8F0F8);
+            for (int i = 0; i < 3; i++) // треугольный глаз
+                box(side * 2.4f - .4f - i * .45f, -6.8f + i * .6f, -6.7f, side * 2.4f + .4f + i * .45f, -6.2f + i * .6f, -5.6f, glow);
+        }
+        for (int i = -3; i <= 3; i++) {
+            float y = -2.4f - Math.abs(i) * .3f + (i % 2 == 0 ? 0 : .5f);
+            box(i - .5f, y, -6.6f, i + .5f, y + .8f, -5.4f, glow);
+        }
+    }
+
+    /** Гладкое кольцо из 32 граней; ribs добавляет рёбра. */
+    private void lathe(float r0, float y0, float r1, float y1, int color, float ribs) {
+        int n = 32;
+        float dr = y1 - y0, dy = r0 - r1;
+        float len = (float) Math.sqrt(dr * dr + dy * dy);
+        float out = dr > 0 ? -1 : 1;
+        for (int i = 0; i < n; i++) {
+            double a = Math.PI * 2 * i / n, b = Math.PI * 2 * (i + 1) / n;
+            float ka = 1 + ribs * (float) Math.abs(Math.sin(a * 4)), kb = 1 + ribs * (float) Math.abs(Math.sin(b * 4));
+            float ca = (float) Math.cos(a) * ka, sa = (float) Math.sin(a) * ka;
+            float cb = (float) Math.cos(b) * kb, sb = (float) Math.sin(b) * kb;
+            float nx = out * -dr / len, ny = out * dy / len;
+            quad(color, nx * (float) Math.cos(a), ny, nx * (float) Math.sin(a),
+                    r0 * ca, y0, r0 * sa, r0 * cb, y0, r0 * sb, r1 * cb, y1, r1 * sb, r1 * ca, y1, r1 * sa);
         }
     }
 

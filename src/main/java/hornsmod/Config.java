@@ -6,10 +6,10 @@ import java.util.*;
 import net.fabricmc.loader.api.FabricLoader;
 
 public final class Config {
-    public static final List<String> ALL = List.of("horns", "crown", "hat", "feathers", "hood", "wings", "headless", "noleg");
-    private static final List<String> HEADWEAR = List.of("horns", "crown", "hat", "feathers");
+    public static final List<String> ALL = List.of("horns", "crown", "hat", "feathers", "hood", "wings", "fire", "pumpkin", "headless", "noleg");
+    private static final List<String> HEADWEAR = List.of("horns", "crown", "hat", "feathers", "pumpkin");
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("hornsmod.txt");
-    private static final Set<String> on = new HashSet<>(List.of("horns", "hood", "wings"));
+    private static final Set<String> on = new HashSet<>(List.of("horns", "fire", "hood", "wings"));
 
     public static boolean is(String name) { return on.contains(name); }
 

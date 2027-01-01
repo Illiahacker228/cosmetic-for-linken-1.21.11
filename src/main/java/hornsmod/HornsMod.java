@@ -35,17 +35,16 @@ public class HornsMod implements ClientModInitializer {
             var p = mc.player;
             if (p == null || mc.world == null || mc.isPaused() || p.isInvisible() || p.isSubmergedInWater()) return;
             if (mc.options.getPerspective().isFirstPerson()) return;
-            boolean teal = Config.is("hat");
-            if (!teal && !Config.is("horns")) return;
+            if (!Config.is("fire")) return;
             double y = p.getEyeY() + 0.55;
             var r = p.getRandom();
             for (int i = 0; i < 4; i++) {
                 double x = p.getX() + (r.nextDouble() - .5) * .15;
                 double z = p.getZ() + (r.nextDouble() - .5) * .15;
-                int color = teal ? (i < 2 ? 0x8CFFF0 : 0x00D8C8) : (i < 2 ? 0xFFCC1A : 0xFF4D00);
+                int color = i < 2 ? 0xFFCC1A : 0xFF4D00;
                 mc.world.addParticleClient(new DustParticleEffect(color, 1.4f - i * .2f), x, y + i * .07, z, 0, 0, 0);
             }
-            if (!teal) mc.world.addParticleClient(ParticleTypes.SMALL_FLAME, p.getX(), y, p.getZ(), 0, .03, 0);
+            mc.world.addParticleClient(ParticleTypes.SMALL_FLAME, p.getX(), y, p.getZ(), 0, .03, 0);
         });
     }
 }
