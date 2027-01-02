@@ -82,31 +82,69 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
         });
     }
 
+    /** Гладкий остроконечный капюшон с золотой каймой и светящимися глазами. */
     private void hood() {
-        int white = 0xFFFFFFFF;
-        lathe(new float[][]{{1.5f, 5.6f}, {-2, 5.9f}, {-5, 6}, {-8, 5.8f}}, 48, 312, white, 0);
-        lathe(new float[][]{{-8, 5.8f}, {-9.8f, 4.9f}, {-11, 3.2f}, {-11.6f, .1f}}, 0, 360, white, 0);
-        box(-4.15f, -8.1f, -4.3f, 4.15f, .1f, -4.1f, 0xFF030303); // тёмное лицо
+        int cloth = 0xFFF4F4F6, shade = 0xFFE2E2EA, gold = 0xFFE9B840;
+        // {y, радиус, сдвиг назад}: много колец дают плавную форму
+        float[][] p = {{2.5f, 6.6f, 0}, {.5f, 5.9f, 0}, {-2, 5.8f, 0}, {-4.5f, 5.95f, 0}, {-7, 5.85f, 0},
+                {-8.8f, 5.35f, .2f}, {-10.2f, 4.4f, .7f}, {-11.5f, 3.1f, 1.6f}, {-12.7f, 1.7f, 2.9f}, {-14, .08f, 4.8f}};
+        int n = 40;
+        for (int r = 0; r < p.length - 1; r++) {
+            float open = p[r][0] > -8 ? 46 : 0; // проём для лица
+            for (int q = 0; q < n; q++) {
+                float a = open + (360 - 2 * open) * q / n, b = open + (360 - 2 * open) * (q + 1) / n;
+                int c = (q / 4) % 2 == 0 ? cloth : shade; // мягкие складки
+                ring(c, hoodPoint(p[r], a), hoodPoint(p[r], b), hoodPoint(p[r + 1], b), hoodPoint(p[r + 1], a));
+            }
+            if (open > 0) for (float a : new float[]{open, 360 - open}) {
+                Vector3f from = hoodPoint(p[r], a), to = hoodPoint(p[r + 1], a);
+                tube(from.x, from.y, from.z, .4f, to.x, to.y, to.z, .4f, gold);
+            }
+        }
+        box(-4.3f, -8.2f, -4.25f, 4.3f, .2f, -4.1f, 0xFF050508);
+        for (int side : new int[]{1, -1}) box(side * 2 - .9f, -4.4f, -4.4f, side * 2 + .9f, -3.7f, -4.26f, 0xFF60E0FF);
     }
 
-    /** Гладкий изогнутый рог: переход цвета, рёбра и золотые кольца у основания. */
+    private Vector3f hoodPoint(float[] p, float degrees) {
+        double a = Math.toRadians(degrees);
+        return new Vector3f(p[1] * (float) Math.sin(a), p[0], -p[1] * (float) Math.cos(a) + p[2]);
+    }
+
+    /** Цельный рог без щелей: соседние кольца общие, поверх идёт спираль. */
     private void horn(int side) {
-        int n = 28;
-        float px = side * 3.8f, py = -6, pr = 1.55f;
-        for (int i = 1; i <= n; i++) {
+        int n = 40, sides = 14;
+        Vector3f[][] v = new Vector3f[n + 1][sides + 1];
+        Vector3f[] spiral = new Vector3f[n + 1];
+        for (int i = 0; i <= n; i++) {
             float t = i / (float) n, u = 1 - t;
-            // кривая Безье: в сторону, потом вверх и внутрь
-            float x = side * (u * u * u * 3.8f + 3 * u * u * t * 11 + 3 * u * t * t * 12 + t * t * t * 6);
+            float x = side * (u * u * u * 3.6f + 3 * u * u * t * 11 + 3 * u * t * t * 12 + t * t * t * 6);
             float y = u * u * u * -6 + 3 * u * u * t * -6 + 3 * u * t * t * -15 + t * t * t * -19;
-            float r = 1.55f * u + .04f + (i % 3 == 0 ? .14f * u : 0);
-            int color = t < .55f ? mix(0x17121A, 0x7A0F18, t / .55f) : mix(0x7A0F18, 0xFFB52E, (t - .55f) / .45f);
-            tube(px, py, 0, pr, x, y, 0, r, 0xFF000000 | color);
-            if (i == 3 || i == 7) tube(px, py, 0, pr + .3f, x, y, 0, r + .3f, 0xFFE8B23A);
-            px = x; py = y; pr = r;
+            // касательная кривой, по ней разворачиваем кольцо
+            float dx = side * (3 * u * u * 7.4f + 6 * u * t * 1 + 3 * t * t * -6);
+            float dy = 6 * u * t * -9 + 3 * t * t * -4;
+            Vector3f center = new Vector3f(x, y, 0);
+            Vector3f normal = new Vector3f(-dy, dx, 0).normalize();
+            float r = 1.6f * u + .04f;
+            for (int q = 0; q <= sides; q++) {
+                double a = 2 * Math.PI * q / sides;
+                v[i][q] = new Vector3f(normal).mul(r * (float) Math.cos(a)).add(0, 0, r * (float) Math.sin(a)).add(center);
+            }
+            double a = t * Math.PI * 9 * side;
+            float out = r + .08f;
+            spiral[i] = new Vector3f(normal).mul(out * (float) Math.cos(a)).add(0, 0, out * (float) Math.sin(a)).add(center);
+        }
+        for (int i = 0; i < n; i++) {
+            float t = i / (float) n;
+            int base = t < .55f ? mix(0x17121A, 0x7A0F18, t / .55f) : mix(0x7A0F18, 0xFFB52E, (t - .55f) / .45f);
+            for (int q = 0; q < sides; q++) {
+                int c = 0xFF000000 | mix(base, 0x000000, (q + i / 2) % 3 * .09f); // фактура чешуек
+                ring(c, v[i][q], v[i][q + 1], v[i + 1][q + 1], v[i + 1][q]);
+            }
+            Vector3f a = spiral[i], b = spiral[i + 1];
+            float w = .28f * (1 - t) + .04f;
+            tube(a.x, a.y, a.z, w, b.x, b.y, b.z, w, 0xFFE9B840);
         }
     }
-
-
 
     /** Пламя из мягких клубов: широкое яркое основание, вытянутый язык, искры и дым. */
     private void flame(float age, float speed, int core, int mid, int edge) {
