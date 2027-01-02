@@ -165,7 +165,8 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
     private void tube(float x1, float y1, float z1, float r1, float x2, float y2, float z2, float r2, int color) {
         Vector3f p = new Vector3f(x1, y1, z1), q = new Vector3f(x2, y2, z2);
         Vector3f d = new Vector3f(q).sub(p).normalize();
-        Vector3f u = d.orthogonal(new Vector3f()).normalize(), v = new Vector3f(d).cross(u);
+        Vector3f axis = Math.abs(d.y) < 0.9f ? new Vector3f(0, 1, 0) : new Vector3f(1, 0, 0);
+        Vector3f u = new Vector3f(d).cross(axis).normalize(), v = new Vector3f(d).cross(u);
         int n = 12;
         for (int i = 0; i < n; i++) {
             double a = 2 * Math.PI * i / n, b = 2 * Math.PI * (i + 1) / n;
