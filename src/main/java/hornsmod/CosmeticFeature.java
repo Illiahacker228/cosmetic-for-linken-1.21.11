@@ -20,6 +20,7 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
     private MatrixStack m;
     private VertexConsumer vc;
     private int light;
+    private float crownAge;
 
     public CosmeticFeature(FeatureRendererContext<PlayerEntityRenderState, PlayerEntityModel> ctx) {
         super(ctx);
@@ -35,12 +36,18 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
         float flap = (float) Math.sin(age * 0.15f) * 8f + speed * 15f;
 
         matrices.push();
-        getContextModel().head.applyTransform(matrices);
+        var head = getContextModel().head;
+        float sx = head.xScale, sy = head.yScale, sz = head.zScale;
+        head.xScale = head.yScale = head.zScale = 1; // косметика не сжимается вместе со скрытой головой
+        head.applyTransform(matrices);
+        head.xScale = sx;
+        head.yScale = sy;
+        head.zScale = sz;
         matrices.scale(1 / 16f, 1 / 16f, 1 / 16f);
         draw(queue, matrices, RenderLayers.entityCutoutNoCull(WHITE), worldLight, () -> {
             if (Config.is("hood") && !Config.is("headless") && !Config.is("pumpkin")) hood();
             if (Config.is("horns")) { horn(1); horn(-1); }
-            if (Config.is("crown")) crown();
+            if (Config.is("crown")) { crownAge = age; crown(); }
             if (Config.is("hat")) hat();
             if (Config.is("feathers")) feathers(age);
             if (Config.is("pumpkin")) pumpkin();
@@ -82,18 +89,24 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
         box(-4.15f, -8.1f, -4.3f, 4.15f, .1f, -4.1f, 0xFF030303); // тёмное лицо
     }
 
+    /** Гладкий изогнутый рог: переход цвета, рёбра и золотые кольца у основания. */
     private void horn(int side) {
-        int[] colors = {0xFF34303A, 0xFF4A3038, 0xFF6A2020, 0xFF9A2012, 0xFFD84A10, 0xFFFFC030};
-        float[][] p = {{4, -6}, {7.5f, -7}, {9.8f, -9.5f}, {10.4f, -12.8f}, {9.6f, -15.8f}, {8, -18.2f}, {6.8f, -19.6f}};
-        for (int i = 0; i < 6; i++) {
-            float r0 = 1.5f - i * .23f, r1 = 1.5f - (i + 1) * .23f;
-            tube(side * p[i][0], p[i][1], 0, r0, side * p[i + 1][0], p[i + 1][1], 0, r1, colors[i]);
-            if (i > 0) { // шипы
-                tube(side * p[i][0], p[i][1], 0, .35f, side * (p[i][0] + 1.6f), p[i][1] - .4f, 0, .02f, colors[i]);
-                tube(side * p[i][0], p[i][1], 0, .35f, side * p[i][0], p[i][1] - .4f, -r0 - 1.1f, .02f, colors[i]);
-            }
+        int n = 28;
+        float px = side * 3.8f, py = -6, pr = 1.55f;
+        for (int i = 1; i <= n; i++) {
+            float t = i / (float) n, u = 1 - t;
+            // кривая Безье: в сторону, потом вверх и внутрь
+            float x = side * (u * u * u * 3.8f + 3 * u * u * t * 11 + 3 * u * t * t * 12 + t * t * t * 6);
+            float y = u * u * u * -6 + 3 * u * u * t * -6 + 3 * u * t * t * -15 + t * t * t * -19;
+            float r = 1.55f * u + .04f + (i % 3 == 0 ? .14f * u : 0);
+            int color = t < .55f ? mix(0x17121A, 0x7A0F18, t / .55f) : mix(0x7A0F18, 0xFFB52E, (t - .55f) / .45f);
+            tube(px, py, 0, pr, x, y, 0, r, 0xFF000000 | color);
+            if (i == 3 || i == 7) tube(px, py, 0, pr + .3f, x, y, 0, r + .3f, 0xFFE8B23A);
+            px = x; py = y; pr = r;
         }
     }
+
+
 
     /** Пламя из мягких клубов: широкое яркое основание, вытянутый язык, искры и дым. */
     private void flame(float age, float speed, int core, int mid, int edge) {
@@ -220,44 +233,56 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
         quad(color, n.x, n.y, n.z, a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, d.x, d.y, d.z);
     }
 
+    /** Круглая парящая корона, медленно вращается. */
     private void crown() {
-        int gold = 0xFFFFC928, light2 = 0xFFFFE680;
-        box(-4.4f, -10, -4.4f, 4.4f, -8.4f, -3.6f, gold);
-        box(-4.4f, -10, 3.6f, 4.4f, -8.4f, 4.4f, gold);
-        box(-4.4f, -10, -3.6f, -3.6f, -8.4f, 3.6f, gold);
-        box(3.6f, -10, -3.6f, 4.4f, -8.4f, 3.6f, gold);
-        for (float x : new float[]{-4.4f, -0.5f, 3.4f}) {
-            for (float z : new float[]{-4.4f, 3.4f}) {
-                box(x, -12, z, x + 1, -10, z + 1, gold);
-                box(x + .2f, -12.8f, z + .2f, x + .8f, -12, z + .8f, light2);
-            }
+        float age = crownAge;
+        m.push();
+        m.translate(0, -2.5f + (float) Math.sin(age * .1f) * .7f, 0);
+        m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(age * 1.8f));
+        int gold = 0xFFFFC52E, shine = 0xFFFFE58A;
+        lathe(new float[][]{{-9.3f, 4.6f}, {-10.9f, 4.8f}}, 0, 360, gold, 0);
+        lathe(new float[][]{{-9.2f, 4.8f}, {-9.6f, 4.85f}}, 0, 360, shine, 0);
+        for (int i = 0; i < 8; i++) {
+            float a = (float) (i * Math.PI / 4), x = (float) Math.sin(a) * 4.7f, z = (float) Math.cos(a) * 4.7f;
+            float top = i % 2 == 0 ? -14 : -12.6f;
+            tube(x, -10.8f, z, 1, x * 1.06f, top, z * 1.06f, .05f, gold);
+            box(x * 1.06f - .35f, top - .6f, z * 1.06f - .35f, x * 1.06f + .35f, top + .1f, z * 1.06f + .35f, shine);
+            box(x * 1.03f - .45f, -10.5f, z * 1.03f - .45f, x * 1.03f + .45f, -9.7f, z * 1.03f + .45f,
+                    i % 2 == 0 ? 0xFFD8203A : 0xFF2A70E8);
         }
+        m.pop();
     }
+
+
+    /** Венец: золотой обруч с камнем и два веера слоёных перьев. */
     private void feathers(float age) {
         m.push();
-        m.translate(0, (float) Math.sin(age * .1f) * .6f, 0);
-        int dark = 0xFF241018, red = 0xFF8A1420;
-        box(-4, -6, -4.5f, 4, -4.5f, -3.5f, red);
-        box(-4.5f, -6, -3.5f, -3.5f, -4.5f, 4, dark);
-        box(3.5f, -6, -3.5f, 4.5f, -4.5f, 4, dark);
-        box(-.6f, -4.5f, -4.5f, .6f, -2.5f, -3.5f, red);
+        m.translate(0, (float) Math.sin(age * .1f) * .4f, 0);
+        int gold = 0xFFE9B840;
+        lathe(new float[][]{{-6.2f, 5.9f}, {-7.2f, 5.9f}}, 0, 360, gold, 0);
+        tube(0, -6.7f, -5.9f, 1.3f, 0, -6.7f, -6.7f, .1f, 0xFF30C8FF);
+        tube(0, -7.5f, -6, .5f, 0, -10, -6.2f, .02f, gold);
         for (int side : new int[]{1, -1}) {
-            m.push();
-            m.translate(side * 4.2f, -6, 0);
-            m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 20));
-            box(-.8f, -5, -.8f, .8f, 0, .8f, dark);
-            box(-.4f, -8, -.4f, .4f, -5, .4f, dark);
-            m.pop();
-            for (int i = 0; i < 3; i++) {
-                m.push();
-                m.translate(side * 4.5f, -5.5f, i * 1.2f - 1);
-                m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * (-35 + i * 25)));
-                box(side > 0 ? 0 : -6, -.9f, 0, side > 0 ? 6 : 0, .9f, .5f, 0xFFFFFFFF);
-                m.pop();
+            tube(side * 5.6f, -6.7f, 0, 1.9f, side * 6.8f, -6.7f, 0, 1.3f, gold);
+            for (int layer = 0; layer < 2; layer++) {
+                for (int i = 0; i < 7 - layer * 2; i++) {
+                    m.push();
+                    m.translate(side * (6.2f + layer * .6f), -6.7f, -.4f + i * .35f);
+                    m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -28));
+                    m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * (-75 + i * 22 + layer * 10)));
+                    m.scale(1, 1, .25f); // плоское перо
+                    float len = (9 - i * .6f) * (layer == 0 ? 1 : .6f);
+                    int c = layer == 0 ? 0xFFDDE6F2 : 0xFFFFFFFF;
+                    tube(0, 0, 0, .4f, side * len * .65f, 0, 0, 1.25f, c);
+                    tube(side * len * .65f, 0, 0, 1.25f, side * len, 0, 0, .02f, c);
+                    m.pop();
+                }
             }
         }
         m.pop();
     }
+
+
 
     private void box(float x1, float y1, float z1, float x2, float y2, float z2, int c) {
         quad(c, 0, -1, 0, x1, y1, z1, x2, y1, z1, x2, y1, z2, x1, y1, z2);

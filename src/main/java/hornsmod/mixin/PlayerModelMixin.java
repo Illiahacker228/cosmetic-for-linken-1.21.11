@@ -18,6 +18,10 @@ public class PlayerModelMixin {
         var self = MinecraftClient.getInstance().player;
         boolean mine = self != null && state.id == self.getId(); // только свой персонаж
         model.head.visible = !(mine && Config.is("headless"));
+        if (mine && Config.is("headless")) {
+            // запасной способ: сжимаем голову в ноль, даже если другой мод вернёт видимость
+            model.head.xScale = model.head.yScale = model.head.zScale = 0;
+        }
         model.rightLeg.visible = !(mine && Config.is("noleg"));
     }
 }
