@@ -14,6 +14,7 @@ import org.joml.Vector3f;
 
 public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
     private static final Identifier WHITE = Identifier.of("hornsmod", "textures/white.png");
+    private static final Identifier SOFT = Identifier.of("hornsmod", "textures/soft.png");
     private static final int FULL = LightmapTextureManager.MAX_LIGHT_COORDINATE;
 
     private MatrixStack m;
@@ -44,10 +45,10 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
             if (Config.is("feathers")) feathers(age);
             if (Config.is("pumpkin")) pumpkin();
         });
-        if (Config.is("fire")) draw(queue, matrices, RenderLayers.entityTranslucentEmissive(WHITE), FULL,
-                () -> flame(age, speed, 0xF0FFF6C0, 0xA0FFB020, 0x50E03000));
-        if (Config.is("bluefire")) draw(queue, matrices, RenderLayers.entityTranslucentEmissive(WHITE), FULL,
-                () -> flame(age, speed, 0xF0F0FFFF, 0xA030F0E0, 0x500090C0));
+        if (Config.is("fire")) draw(queue, matrices, RenderLayers.entityTranslucentEmissive(SOFT), FULL,
+                () -> flame(age, speed, 0xFFF4B0, 0xFFA418, 0xE04000));
+        if (Config.is("bluefire")) draw(queue, matrices, RenderLayers.entityTranslucentEmissive(SOFT), FULL,
+                () -> flame(age, speed, 0xE8FFFF, 0x30F0E0, 0x0080C0));
         matrices.pop();
 
         if (Config.is("wings")) {
@@ -94,20 +95,55 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
         }
     }
 
-    private void flame(float age, float speed, int core, int mid, int outer) {
-        int[] colors = {core, mid, outer};
-        for (int layer = 0; layer < 3; layer++) {
-            float px = 0, py = -10, pz = 0, pr = .8f + layer * .6f;
-            for (int i = 1; i <= 10; i++) {
-                float t = i / 10f;
-                float x = (float) Math.sin(age * .45f - i * .7f + layer) * t * 1.6f;
-                float y = -10 - i * (1.25f + layer * .12f) * (1 - speed * .4f);
-                float z = (float) Math.cos(age * .37f - i * .6f) * t + speed * i * 1.5f;
-                float r = (float) Math.sin(Math.PI * (.2f + .8f * t)) * (1.4f + layer * .9f) + .05f;
-                tube(px, py, pz, pr, x, y, z, r, colors[layer]);
-                px = x; py = y; pz = z; pr = r;
-            }
+    /** Пламя из мягких клубов: широкое яркое основание, вытянутый язык, искры и дым. */
+    private void flame(float age, float speed, int core, int mid, int edge) {
+        float lift = 1 - speed * .35f;
+        for (int i = 0; i < 56; i++) {
+            float t = (age * .045f + i * .618f) % 1f; // жизнь клуба от 0 до 1
+            float spread = (i % 7 - 3) * .55f * (1 - t);
+            float x = spread + (float) Math.sin(age * .3f + t * 7) * t * 1.3f;
+            float y = -10.5f - t * 17 * lift;
+            float z = (i % 5 - 2) * .45f * (1 - t) + speed * t * t * 14;
+            float size = (3.8f * (1 - t) + .7f) * (t < .12f ? .6f + t * 3.3f : 1);
+            int rgb = t < .35f ? mix(core, mid, t / .35f) : mix(mid, edge, (t - .35f) / .65f);
+            int alpha = (int) (200 * Math.min(1, (1 - t) * 1.6f));
+            puff(x, y, z, size, size * 1.35f, alpha << 24 | rgb);
         }
+        for (int i = 0; i < 18; i++) { // искры
+            float t = (age * .03f + i * .381f) % 1f;
+            float x = (float) Math.sin(i * 12.9f) * (1 + t * 3);
+            float z = (float) Math.cos(i * 7.3f) * (1 + t * 2) + speed * t * t * 16;
+            puff(x, -15 - t * 17 * lift, z, .35f, .45f, (int) (255 * (1 - t)) << 24 | mid);
+        }
+        for (int i = 0; i < 6; i++) { // дымок
+            float t = (age * .018f + i / 6f) % 1f;
+            puff((float) Math.sin(age * .1f + i) * 1.5f, -25 - t * 10 * lift, speed * 14, 1.5f + t * 2, 2 + t * 2,
+                    (int) (55 * (1 - t)) << 24 | 0x707070);
+        }
+    }
+
+    private static int mix(int a, int b, float f) {
+        int r = (int) (((a >> 16) & 255) * (1 - f) + ((b >> 16) & 255) * f);
+        int g = (int) (((a >> 8) & 255) * (1 - f) + ((b >> 8) & 255) * f);
+        int bl = (int) ((a & 255) * (1 - f) + (b & 255) * f);
+        return r << 16 | g << 8 | bl;
+    }
+
+    /** Три скрещенные плоскости с мягкой текстурой: объёмный клуб с любой стороны. */
+    private void puff(float x, float y, float z, float w, float h, int c) {
+        MatrixStack.Entry e = m.peek();
+        for (int k = 0; k < 3; k++) {
+            float dx = (float) Math.cos(k * Math.PI / 3) * w, dz = (float) Math.sin(k * Math.PI / 3) * w;
+            corner(e, x - dx, y - h, z - dz, 0, 0, c);
+            corner(e, x + dx, y - h, z + dz, 1, 0, c);
+            corner(e, x + dx, y + h, z + dz, 1, 1, c);
+            corner(e, x - dx, y + h, z - dz, 0, 1, c);
+        }
+    }
+
+    private void corner(MatrixStack.Entry e, float x, float y, float z, float u, float v, int c) {
+        vc.vertex(e, x, y, z).color((c >> 16) & 255, (c >> 8) & 255, c & 255, c >>> 24).texture(u, v)
+          .overlay(OverlayTexture.DEFAULT_UV).light(light).normal(e, 0, -1, 0);
     }
 
     private void wing(int side, float flap) {
