@@ -7,10 +7,18 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
 public class CosmeticScreen extends Screen {
-    private static final Map<String, String> NAMES = Map.of(
-            "fire", "Огонь", "pumpkin", "Тыква",
-            "horns", "Рога", "crown", "Корона", "hat", "Шляпа-федора", "feathers", "Венец с перьями",
-            "hood", "Капюшон", "wings", "Крылышки", "headless", "Без головы", "noleg", "Без ноги");
+    private static final Map<String, String> NAMES = Map.ofEntries(
+            Map.entry("horns", "Рога"),
+            Map.entry("crown", "Корона"),
+            Map.entry("hat", "Чёрная шляпа"),
+            Map.entry("feathers", "Венец с перьями"),
+            Map.entry("pumpkin", "Тыква"),
+            Map.entry("fire", "Огонь"),
+            Map.entry("bluefire", "Бирюзовый огонь"),
+            Map.entry("hood", "Белый капюшон"),
+            Map.entry("wings", "Чёрные крылышки"),
+            Map.entry("headless", "Без головы"),
+            Map.entry("noleg", "Без ноги"));
     private final Screen parent;
 
     public CosmeticScreen(Screen parent) {

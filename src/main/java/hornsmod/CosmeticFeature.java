@@ -10,6 +10,8 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.RotationAxis;
 
+import org.joml.Vector3f;
+
 public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
     private static final Identifier WHITE = Identifier.of("hornsmod", "textures/white.png");
     private static final int FULL = LightmapTextureManager.MAX_LIGHT_COORDINATE;
@@ -33,18 +35,19 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
 
         matrices.push();
         getContextModel().head.applyTransform(matrices);
-        matrices.scale(1 / 16f, 1 / 16f, 1 / 16f); // пиксели модели: вверх = -Y, лицо = -Z
-        boolean horns = Config.is("horns"), hat = Config.is("hat");
+        matrices.scale(1 / 16f, 1 / 16f, 1 / 16f);
         draw(queue, matrices, RenderLayers.entityCutoutNoCull(WHITE), worldLight, () -> {
             if (Config.is("hood") && !Config.is("headless") && !Config.is("pumpkin")) hood();
-            if (Config.is("pumpkin")) pumpkin();
-            if (horns) { horn(1); horn(-1); }
+            if (Config.is("horns")) { horn(1); horn(-1); }
             if (Config.is("crown")) crown();
-            if (hat) hat();
+            if (Config.is("hat")) hat();
             if (Config.is("feathers")) feathers(age);
+            if (Config.is("pumpkin")) pumpkin();
         });
         if (Config.is("fire")) draw(queue, matrices, RenderLayers.entityTranslucentEmissive(WHITE), FULL,
-                () -> flame(age, speed, -11.5f, 0xFFFFF27A, 0xFFFF9A10, 0x70FFA000));
+                () -> flame(age, speed, 0xF0FFF6C0, 0xA0FFB020, 0x50E03000));
+        if (Config.is("bluefire")) draw(queue, matrices, RenderLayers.entityTranslucentEmissive(WHITE), FULL,
+                () -> flame(age, speed, 0xF0F0FFFF, 0xA030F0E0, 0x500090C0));
         matrices.pop();
 
         if (Config.is("wings")) {
@@ -72,70 +75,112 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
     }
 
     private void hood() {
-        int white = 0xFFF2F2F2, shade = 0xFFF2F2F2, black = 0xFF050505;
-        box(-5, -9.6f, -4.6f, 5, -8.4f, 5, white);   // верх
-        box(-5, -8.4f, -4.6f, -4.3f, 1, 5, white);   // бока
-        box(4.3f, -8.4f, -4.6f, 5, 1, 5, white);
-        box(-4.3f, -8.4f, 4.3f, 4.3f, 1, 5, shade);  // затылок
-        box(-3.5f, -10.4f, -2, 3.5f, -9.6f, 5, white); // купол
-        box(-1.5f, -9.8f, 5, 1.5f, -4, 6.2f, shade);   // хвостик капюшона
-        // рамка лица
-        box(-4.3f, -8.4f, -4.9f, 4.3f, -7, -4.3f, white);
-        box(-4.3f, -7, -4.9f, -3.2f, 0, -4.3f, white);
-        box(3.2f, -7, -4.9f, 4.3f, 0, -4.3f, white);
-        box(-4.3f, -1, -4.9f, 4.3f, 0.5f, -4.3f, white);
-        box(-3.2f, -7, -4.45f, 3.2f, -1, -4.25f, black); // тёмное лицо
+        int white = 0xFFFFFFFF;
+        lathe(new float[][]{{1.5f, 5.6f}, {-2, 5.9f}, {-5, 6}, {-8, 5.8f}}, 48, 312, white, 0);
+        lathe(new float[][]{{-8, 5.8f}, {-9.8f, 4.9f}, {-11, 3.2f}, {-11.6f, .1f}}, 0, 360, white, 0);
+        box(-4.15f, -8.1f, -4.3f, 4.15f, .1f, -4.1f, 0xFF030303); // тёмное лицо
     }
 
-    /** side: 1 или -1. Изогнутый рог из сужающихся сегментов с шипами. */
     private void horn(int side) {
-        float[][] p = {{4.5f, -6}, {7.2f, -7.2f}, {8.8f, -9.6f}, {9.2f, -12.4f}, {8.6f, -15}, {7.2f, -17.4f}};
-        int[] colors = {0xFF1A0D0D, 0xFF3A0E0A, 0xFF7A150C, 0xFFC4240E, 0xFFFF9A1A};
-        for (int i = 0; i < p.length - 1; i++) {
-            float dx = (p[i + 1][0] - p[i][0]) * side, dy = p[i + 1][1] - p[i][1];
-            float len = (float) Math.sqrt(dx * dx + dy * dy);
-            float w = 1.25f - i * 0.22f;
-            m.push();
-            m.translate(p[i][0] * side, p[i][1], 0);
-            // поворачиваем локальную ось -Y вдоль сегмента
-            m.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.atan2(dx, -dy)));
-            box(-w, -len - 0.4f, -w, w, 0.2f, w, colors[i]);
-            // шипы на внешней стороне, спереди и сзади
-            float a = side > 0 ? -w - 1.1f : w;
-            box(a, -len * .6f, -.25f, a + 1.1f, -len * .6f + .5f, .25f, colors[i]);
-            box(-.25f, -len * .5f, -w - .9f, .25f, -len * .5f + .5f, -w, colors[i]);
-            box(-.25f, -len * .5f, w, .25f, -len * .5f + .5f, w + .9f, colors[i]);
-            m.pop();
+        int[] colors = {0xFF34303A, 0xFF4A3038, 0xFF6A2020, 0xFF9A2012, 0xFFD84A10, 0xFFFFC030};
+        float[][] p = {{4, -6}, {7.5f, -7}, {9.8f, -9.5f}, {10.4f, -12.8f}, {9.6f, -15.8f}, {8, -18.2f}, {6.8f, -19.6f}};
+        for (int i = 0; i < 6; i++) {
+            float r0 = 1.5f - i * .23f, r1 = 1.5f - (i + 1) * .23f;
+            tube(side * p[i][0], p[i][1], 0, r0, side * p[i + 1][0], p[i + 1][1], 0, r1, colors[i]);
+            if (i > 0) { // шипы
+                tube(side * p[i][0], p[i][1], 0, .35f, side * (p[i][0] + 1.6f), p[i][1] - .4f, 0, .02f, colors[i]);
+                tube(side * p[i][0], p[i][1], 0, .35f, side * p[i][0], p[i][1] - .4f, -r0 - 1.1f, .02f, colors[i]);
+            }
         }
     }
 
-    private void flame(float age, float speed, float base, int core, int tip, int glow) {
-        for (int i = 0; i < 9; i++) {
-            float t = i / 9f;
-            float w = (float) Math.sin((t * .85f + .15f) * Math.PI) * 2.2f;
-            float sway = (float) Math.sin(age * .6f - i * .8f) * t * 1.2f;
-            float y = base - i * 1.5f * (1 - speed * .45f);
-            float z = speed * i * 1.6f; // на бегу пламя сносит назад
-            box(sway - w * .55f, y - 1.6f, z - w * .55f, sway + w * .55f, y, z + w * .55f, i < 5 ? core : tip);
-            box(sway - w, y - 1.8f, z - w, sway + w, y + .2f, z + w, glow);
+    private void flame(float age, float speed, int core, int mid, int outer) {
+        int[] colors = {core, mid, outer};
+        for (int layer = 0; layer < 3; layer++) {
+            float px = 0, py = -10, pz = 0, pr = .8f + layer * .6f;
+            for (int i = 1; i <= 10; i++) {
+                float t = i / 10f;
+                float x = (float) Math.sin(age * .45f - i * .7f + layer) * t * 1.6f;
+                float y = -10 - i * (1.25f + layer * .12f) * (1 - speed * .4f);
+                float z = (float) Math.cos(age * .37f - i * .6f) * t + speed * i * 1.5f;
+                float r = (float) Math.sin(Math.PI * (.2f + .8f * t)) * (1.4f + layer * .9f) + .05f;
+                tube(px, py, pz, pr, x, y, z, r, colors[layer]);
+                px = x; py = y; pz = z; pr = r;
+            }
         }
     }
 
     private void wing(int side, float flap) {
         m.push();
-        m.translate(1.5f * side, 2, 2.6f);
+        m.translate(1.5f * side, 2, Config.is("hood") ? 3.6f : 2.6f);
         m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-side * (25 + flap)));
-        for (int i = 0; i < 5; i++) { // пять перьев веером
-            m.push();
-            m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * (-38 + i * 18)));
-            float len = 10 - i * 1.2f;
-            float z = i * .12f;
-            box(side > 0 ? 0 : -len, -1, z, side > 0 ? len : 0, 1, z + .5f, i % 2 == 0 ? 0xFF111114 : 0xFF222228);
-            float tip = len + 1.5f;
-            box(side > 0 ? len : -tip, -.5f, z, side > 0 ? tip : -len, .5f, z + .5f, 0xFF08080A);
-            m.pop();
+        for (int i = 0; i < 5; i++) {
+            float angle = (float) Math.toRadians(-38 + i * 18), len = 10 - i * 1.2f;
+            float x = side * len * (float) Math.cos(angle), y = len * (float) Math.sin(angle);
+            tube(0, 0, i * .12f, .5f, x * .6f, y * .6f, i * .12f, 1.1f, 0xFF18181C);
+            tube(x * .6f, y * .6f, i * .12f, 1.1f, x, y, i * .12f, .02f, 0xFF0A0A0C);
         }
         m.pop();
+    }
+
+    /** Фетровая шляпа: круглые поля, белая лента, продавленный верх. */
+    private void hat() {
+        int felt = 0xFF17171A;
+        lathe(new float[][]{{-7.4f, 8.6f}, {-7.9f, 8.7f}, {-8.1f, 5}}, 0, 360, felt, 0);
+        lathe(new float[][]{{-7.9f, 5.1f}, {-9.6f, 5}}, 0, 360, 0xFFEDEDED, 0);
+        lathe(new float[][]{{-9.6f, 4.95f}, {-12, 4.3f}, {-13.2f, 3.4f}, {-12.4f, 1.6f}, {-12.2f, .1f}}, 0, 360, felt, 0);
+    }
+
+    private void pumpkin() {
+        int orange = 0xFFE87410, glow = 0xFFFFE060;
+        lathe(new float[][]{{1, 2.5f}, {0, 5.4f}, {-2, 6.7f}, {-4, 7}, {-6, 6.7f}, {-8, 5.6f}, {-9.6f, 3.4f}, {-9.2f, .1f}}, 0, 360, orange, .45f);
+        tube(0, -9, 0, 1, .4f, -11, 0, .7f, 0xFF4C6A1E);
+        tube(.4f, -11, 0, .7f, 2, -12, 0, .35f, 0xFF4C6A1E);
+        for (int side : new int[]{1, -1}) {
+            for (int i = 0; i < 4; i++) {
+                box(side * 3 - 1.6f + i * .4f, -5 - i * .55f, -7.6f, side * 3 + 1.6f - i * .4f, -4.45f - i * .55f, -6.5f, glow);
+            }
+        }
+        box(-3.5f, -2, -7.5f, 3.5f, -.9f, -6.4f, glow);
+        for (float x : new float[]{-2.4f, .2f, 2}) box(x, -2, -7.65f, x + .7f, -1.4f, -7.4f, orange);
+    }
+
+    /** Тело вращения. profile: {y, радиус}; углы считаются от лица; rib: дольки. */
+    private void lathe(float[][] profile, float from, float to, int color, float rib) {
+        int n = 32;
+        for (int j = 0; j < profile.length - 1; j++) {
+            for (int i = 0; i < n; i++) {
+                double a = Math.toRadians(from + (to - from) * i / n), b = Math.toRadians(from + (to - from) * (i + 1) / n);
+                ring(color, ringPoint(profile[j], a, rib), ringPoint(profile[j], b, rib),
+                        ringPoint(profile[j + 1], b, rib), ringPoint(profile[j + 1], a, rib));
+            }
+        }
+    }
+
+    private Vector3f ringPoint(float[] p, double a, float rib) {
+        float r = p[1] * (1 + rib * .25f * (float) (Math.abs(Math.sin(a * 5)) - .5));
+        return new Vector3f(r * (float) Math.sin(a), p[0], -r * (float) Math.cos(a));
+    }
+
+    private void tube(float x1, float y1, float z1, float r1, float x2, float y2, float z2, float r2, int color) {
+        Vector3f p = new Vector3f(x1, y1, z1), q = new Vector3f(x2, y2, z2);
+        Vector3f d = new Vector3f(q).sub(p).normalize();
+        Vector3f u = d.orthogonal(new Vector3f()).normalize(), v = new Vector3f(d).cross(u);
+        int n = 12;
+        for (int i = 0; i < n; i++) {
+            double a = 2 * Math.PI * i / n, b = 2 * Math.PI * (i + 1) / n;
+            ring(color, around(p, u, v, a, r1), around(p, u, v, b, r1), around(q, u, v, b, r2), around(q, u, v, a, r2));
+        }
+    }
+
+    private Vector3f around(Vector3f c, Vector3f u, Vector3f v, double a, float r) {
+        return new Vector3f(c).add(new Vector3f(u).mul(r * (float) Math.cos(a))).add(new Vector3f(v).mul(r * (float) Math.sin(a)));
+    }
+
+    private void ring(int color, Vector3f a, Vector3f b, Vector3f c, Vector3f d) {
+        Vector3f n = new Vector3f(c).sub(a).cross(new Vector3f(d).sub(b));
+        if (n.lengthSquared() < 1e-6f) n.set(0, -1, 0); else n.normalize();
+        quad(color, n.x, n.y, n.z, a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, d.x, d.y, d.z);
     }
 
     private void crown() {
@@ -151,54 +196,6 @@ public class CosmeticFeature extends FeatureRenderer<PlayerEntityRenderState, Pl
             }
         }
     }
-
-    /** Классическая федора: круглые поля, тулья с вмятиной, белая лента. */
-    private void hat() {
-        int felt = 0xFF17171A;
-        lathe(8.2f, -8.4f, 7.9f, -9.0f, felt, 0);   // край полей
-        lathe(7.9f, -9.0f, 4.6f, -8.7f, felt, 0);   // поля сверху
-        lathe(8.2f, -8.4f, 4.4f, -8.2f, felt, 0);   // поля снизу
-        lathe(4.7f, -8.7f, 4.55f, -10.2f, 0xFFF4F4F4, 0); // лента
-        lathe(4.55f, -10.2f, 4.0f, -13.0f, felt, 0);
-        lathe(4.0f, -13.0f, 2.6f, -13.8f, felt, 0);
-        lathe(2.6f, -13.8f, 0f, -12.9f, felt, 0);   // вмятина
-    }
-
-    /** Своя тыква на голову: рёбра, светящиеся глаза и рот. */
-    private void pumpkin() {
-        float[][] p = {{2.5f, 0.8f}, {4.9f, -0.5f}, {5.9f, -2.8f}, {6.1f, -5f}, {5.6f, -7.4f}, {4f, -9.2f}, {1f, -9.6f}};
-        for (int i = 0; i < p.length - 1; i++)
-            lathe(p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], 0xFFE8720C, .07f);
-        box(-.8f, -11.6f, -.8f, .8f, -9.4f, .8f, 0xFF3E6B1F);
-        int glow = 0xFFFFE04A;
-        for (int side : new int[]{1, -1}) {
-            for (int i = 0; i < 3; i++) // треугольный глаз
-                box(side * 2.4f - .4f - i * .45f, -6.8f + i * .6f, -6.7f, side * 2.4f + .4f + i * .45f, -6.2f + i * .6f, -5.6f, glow);
-        }
-        for (int i = -3; i <= 3; i++) {
-            float y = -2.4f - Math.abs(i) * .3f + (i % 2 == 0 ? 0 : .5f);
-            box(i - .5f, y, -6.6f, i + .5f, y + .8f, -5.4f, glow);
-        }
-    }
-
-    /** Гладкое кольцо из 32 граней; ribs добавляет рёбра. */
-    private void lathe(float r0, float y0, float r1, float y1, int color, float ribs) {
-        int n = 32;
-        float dr = y1 - y0, dy = r0 - r1;
-        float len = (float) Math.sqrt(dr * dr + dy * dy);
-        float out = dr > 0 ? -1 : 1;
-        for (int i = 0; i < n; i++) {
-            double a = Math.PI * 2 * i / n, b = Math.PI * 2 * (i + 1) / n;
-            float ka = 1 + ribs * (float) Math.abs(Math.sin(a * 4)), kb = 1 + ribs * (float) Math.abs(Math.sin(b * 4));
-            float ca = (float) Math.cos(a) * ka, sa = (float) Math.sin(a) * ka;
-            float cb = (float) Math.cos(b) * kb, sb = (float) Math.sin(b) * kb;
-            float nx = out * -dr / len, ny = out * dy / len;
-            quad(color, nx * (float) Math.cos(a), ny, nx * (float) Math.sin(a),
-                    r0 * ca, y0, r0 * sa, r0 * cb, y0, r0 * sb, r1 * cb, y1, r1 * sb, r1 * ca, y1, r1 * sa);
-        }
-    }
-
-    /** Парящий венец: тёмный обруч, рожки и белые перья по бокам. */
     private void feathers(float age) {
         m.push();
         m.translate(0, (float) Math.sin(age * .1f) * .6f, 0);
